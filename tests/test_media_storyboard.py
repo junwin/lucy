@@ -87,8 +87,8 @@ def test_browser_readonly_edit_and_thumbnail_safety(env):
     app.config["lucy_config"] = config
     app.register_blueprint(storyboard_blueprint)
     client = app.test_client()
-    read_token = created["view_url"].split("/")[4]
-    edit_token = created["editor_url"].split("/")[4]
+    read_token = created["view_url"].split("/")[5]
+    edit_token = created["editor_url"].split("/")[5]
     page = client.get(f"/media/storyboard/{edit_token}/")
     assert page.status_code == 200
     assert b"Media storyboard" in page.data
