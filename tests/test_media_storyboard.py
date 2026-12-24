@@ -69,7 +69,7 @@ def test_account_isolation_and_explicit_workspace_configuration(env):
     created = service.create("arla", BATCH)
     with pytest.raises(StoryboardError, match="not belong"):
         service.get(created["id"], "junwin")
-    with pytest.raises(StoryboardError, match="not found"):
+    with pytest.raises(StoryboardError, match="unavailable"):
         service.create("junwin", BATCH)
     with pytest.raises(StoryboardError, match="not enabled"):
         service.create("heidi", BATCH)
