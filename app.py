@@ -61,6 +61,7 @@ from galet_memory import ProceduralMemory
 from src.http_endpoints.admin_reload import reload_config_and_agents
 from src.api_key import validate_api_key
 from src.marie_preview_web import preview_blueprint
+from src.media_storyboard_web import storyboard_blueprint
 
 
 # -----------------------------------------------------------------------------
@@ -120,6 +121,7 @@ CORS(app)
 config = ConfigManager("config.json")
 app.config["lucy_config"] = config
 app.register_blueprint(preview_blueprint)
+app.register_blueprint(storyboard_blueprint)
 
 # Configure logging (initialized once in app.py and used throughout the app)
 configure_logging()
