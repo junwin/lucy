@@ -156,6 +156,8 @@ class MediaStoryboardService:
     def create(self, account, batch):
         folder, manifest_path = self._paths(account, batch)
         photos = self._photos(folder)
+        if manifest_path.is_symlink():
+            raise StoryboardError("Storyboard manifest must not be a symlink")
         if not manifest_path.is_file():
             def summary(p):
                 sidecar = p.with_suffix(".json")
@@ -175,6 +177,8 @@ class MediaStoryboardService:
             self._validate(json.loads(manifest_path.read_text(encoding="utf-8")), folder, batch)
         # Return existing owned session rather than duplicate URL capabilities.
         for path in self.private.glob("*.json"):
+            if path.is_symlink():
+                continue
             try:
                 old = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -232,6 +236,8 @@ class MediaStoryboardService:
         if not isinstance(expected_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
             raise StoryboardError("Current storyboard SHA-256 is required")
         self._validate(manifest, folder, state["batch"])
+        if path.is_symlink():
+            raise StoryboardError("Storyboard manifest must not be a symlink")
         if _digest(path) != expected_sha:
             raise StoryboardError("Storyboard changed; refresh before saving")
         self._write_json(path, manifest)
