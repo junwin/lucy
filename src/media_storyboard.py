@@ -253,3 +253,36 @@ class MediaStoryboardService:
         if photo.is_symlink() or not photo.is_file() or not photo.resolve().is_relative_to(folder.resolve()):
             raise StoryboardError("Image not found")
         return photo
+
+    def thumbnail_source(self, sid, owner, filename):
+        """Prefer the unmodified uploaded image; retain prepared image as fallback.
+
+        Prepared Reel JPEGs have a numeric prefix and already contain a
+        letterboxed/blurred 9:16 canvas. Use the matching original stem to show
+        its natural proportions, without changing manifest IDs or render input.
+        """
+        state = self._state(sid, owner)
+        board = self.get(sid, owner)["storyboard"]
+        if filename not in {item["filename"] for item in board["images"]}:
+            raise StoryboardError("Image not found")
+        prepared, _ = self._paths(owner, state["batch"])
+        fallback = prepared / filename
+        if (fallback.is_symlink() or not fallback.is_file()
+                or not fallback.resolve().is_relative_to(prepared.resolve())):
+            raise StoryboardError("Image not found")
+
+        workspace = self._workspace(owner)
+        incoming = workspace / "incoming" / state["batch"]
+        if incoming.is_symlink() or not incoming.is_dir():
+            return fallback
+        if not incoming.resolve().is_relative_to(workspace):
+            return fallback
+        source_stem = re.sub(r"^\\d{3}-", "", fallback.stem)
+        matches = [
+            item for item in incoming.iterdir()
+            if item.is_file() and not item.is_symlink()
+            and item.suffix.lower() in _IMAGE_EXT
+            and item.stem.casefold() == source_stem.casefold()
+            and item.resolve().is_relative_to(incoming.resolve())
+        ]
+        return matches[0] if len(matches) == 1 else fallback
