@@ -329,7 +329,8 @@
       "image_generate",
       "video_generate",
       "attachments",
-      "marie_preview"
+      "marie_preview",
+      "media_storyboard"
     ],
     "provider": null,
     "use_embeddings": false,
@@ -560,7 +561,8 @@
       "tool_selection_probe",
       "video_generate",
       "attachments",
-      "serve_video"
+      "serve_video",
+      "media_storyboard"
     ],
     "provider": null,
     "use_embeddings": true,
