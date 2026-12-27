@@ -69,7 +69,7 @@ button:disabled{opacity:.35}label{font-size:.86rem}#message{min-height:1.4rem}
     // image_description prefixes prepared exports with their ORIGINAL order.
     // Keep that stored identity for the manifest, but show the actual source
     // filename next to the current storyboard position.
-    return filename.replace(/^\\d{3}-(?=.+\\.(?:jpe?g|png)$)/i, '');
+    return filename.replace(/^\d{3}-(?=.+\.(?:jpe?g|png)$)/i, '');
   }
   function draw() {
     cards.replaceChildren();
