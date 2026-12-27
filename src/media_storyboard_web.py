@@ -65,6 +65,12 @@ button:disabled{opacity:.35}label{font-size:.86rem}#message{min-height:1.4rem}
     if (a===b || a<0 || b<0 || b>=board.images.length) return;
     const [entry] = board.images.splice(a,1); board.images.splice(b,0,entry); draw();
   }
+  function displayName(filename) {
+    // image_description prefixes prepared exports with their ORIGINAL order.
+    // Keep that stored identity for the manifest, but show the actual source
+    // filename next to the current storyboard position.
+    return filename.replace(/^\\d{3}-(?=.+\\.(?:jpe?g|png)$)/i, '');
+  }
   function draw() {
     cards.replaceChildren();
     board.images.forEach((entry,i) => {
@@ -73,7 +79,9 @@ button:disabled{opacity:.35}label{font-size:.86rem}#message{min-height:1.4rem}
       const photo = document.createElement('img');
       photo.src='./image/'+encodeURIComponent(entry.filename); photo.alt=entry.summary || entry.filename;
       photo.loading='lazy'; card.append(photo);
-      card.append(text('strong', (i+1)+'. '+entry.filename, 'name'));
+      const heading = text('strong', (i+1)+'. '+displayName(entry.filename), 'name');
+      heading.title = 'Stored filename: '+entry.filename;
+      card.append(heading);
       if (entry.summary) card.append(text('p', entry.summary, 'summary'));
       const controls=document.createElement('div');controls.className='actions';
       const check=document.createElement('input'); check.type='checkbox';check.checked=entry.enabled;
