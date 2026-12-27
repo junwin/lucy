@@ -93,6 +93,11 @@ def test_browser_readonly_edit_and_thumbnail_safety(env):
     assert page.status_code == 200
     assert b"Media storyboard" in page.data
     assert b"dragstart" in page.data
+    # The editor displays the current storyboard position, not the prepared
+    # export's original 001-/002- sequence prefix.
+    assert b"function displayName(filename)" in page.data
+    assert b"displayName(entry.filename)" in page.data
+    assert b"heading.title = 'Stored filename: '+entry.filename" in page.data
     assert page.headers["Referrer-Policy"] == "no-referrer"
     endpoint = f"/media/storyboard/{edit_token}/api"
     data = client.get(endpoint).json
