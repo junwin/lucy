@@ -175,6 +175,13 @@ def test_thumbnail_prefers_original_natural_aspect_and_falls_back_safely(env):
     with Image.open(BytesIO(resp.data)) as thumbnail:
         assert thumbnail.size == (640, 320)
 
+    # Large originals should be downscaled, without changing their aspect.
+    Image.new("RGB", (1600, 800), "blue").save(original_dir / "photo.jpg")
+    resp = client.get(f"/media/storyboard/{token}/image/001-photo.jpg")
+    assert resp.status_code == 200
+    with Image.open(BytesIO(resp.data)) as thumbnail:
+        assert thumbnail.size == (720, 360)
+
     # Missing original leaves the prepared portrait as a safe fallback.
     (original_dir / "photo.jpg").unlink()
     resp = client.get(f"/media/storyboard/{token}/image/001-photo.jpg")
