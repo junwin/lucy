@@ -197,6 +197,11 @@ def _check_api_key():
     # The browser cannot attach Lucy API keys to normal image/CSS requests.
     if request.path.startswith("/preview/"):
         return
+    # Only the registered storyboard blueprint is capability-authenticated.
+    # Its routes validate their high-entropy view/edit tokens; all other
+    # Lucy endpoints continue requiring the configured API key.
+    if request.blueprint == "media_storyboard":
+        return
     if request.path.startswith("/api/docs") or request.path == "/swagger.json":
         return
     if request.method == "OPTIONS":
