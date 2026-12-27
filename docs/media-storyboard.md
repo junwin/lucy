@@ -114,3 +114,19 @@ API key` on a valid storyboard URL indicates a Lucy process still running
 pre-fix code (restart/reload Lucy after updating the branch). A bad token
 should instead receive a 404, or a 403 for attempted edits with a view-only
 token.
+
+
+## Natural-aspect storyboard thumbnails
+
+The storyboard editor defaults to a **natural-aspect preview** within a
+maximum 280-pixel-high thumbnail area. The HTTP image route prefers the
+matching original photograph from the authorised batch's `incoming/`
+directory, stripping only the `NNN-` preparation prefix and matching the
+original filename stem. If no unique, regular original is available, it
+safely falls back to the prepared Reel JPEG. Symlinked sources and files
+outside the account's workspace are not served.
+
+The manifest continues to reference the exact prepared filename; neither
+storyboard ordering nor Reel rendering is affected by the display choice.
+The later `Natural | 4:3 | Reel` view-mode toggle is intentionally deferred:
+it should be a frontend preference, not a manifest change.
