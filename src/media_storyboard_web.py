@@ -169,8 +169,10 @@ def storyboard_image(token, filename):
             raise StoryboardError("Image not found")
         photo = service.thumbnail_source(state["id"], state["owner"], filename)
         with Image.open(photo) as source:
-            preview = ImageOps.contain(ImageOps.exif_transpose(source).convert("RGB"),
-                                       (720, 720))
+            preview = ImageOps.exif_transpose(source).convert("RGB")
+            # thumbnail() preserves the natural aspect and never upscales
+            # small originals (unlike ImageOps.contain).
+            preview.thumbnail((720, 720), Image.Resampling.LANCZOS)
             output = BytesIO()
             preview.save(output, format="JPEG", quality=82)
         output.seek(0)
