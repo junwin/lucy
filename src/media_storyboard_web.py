@@ -39,7 +39,9 @@ EDITOR = r"""<!doctype html>
 body{max-width:1080px;margin:auto;padding:1.2rem}h1{margin-bottom:.2rem}
 p{color:#555}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:1rem}
 .card{background:white;border:1px solid #ddd;border-radius:12px;padding:.8rem;box-shadow:0 1px 3px #ddd}
-.card[aria-grabbed="true"]{opacity:.5}.card img{width:100%;aspect-ratio:3/4;object-fit:contain;background:#eee;border-radius:6px}
+.card[aria-grabbed="true"]{opacity:.5}
+.thumb{display:flex;align-items:center;justify-content:center;width:100%;height:280px;background:#eee;border-radius:6px;overflow:hidden;margin-bottom:.5rem}
+.thumb img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
 .name{overflow-wrap:anywhere;font-size:.85rem}.summary{font-size:.83rem;color:#555}
 .actions{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}
 button{cursor:pointer;padding:.45rem .65rem;border:1px solid #888;border-radius:6px;background:white}
@@ -78,7 +80,9 @@ button:disabled{opacity:.35}label{font-size:.86rem}#message{min-height:1.4rem}
       card.draggable = true; card.setAttribute('role','group'); card.setAttribute('aria-label','Image '+(i+1));
       const photo = document.createElement('img');
       photo.src='./image/'+encodeURIComponent(entry.filename); photo.alt=entry.summary || entry.filename;
-      photo.loading='lazy'; card.append(photo);
+      photo.loading='lazy';
+      const thumb = document.createElement('div'); thumb.className='thumb';
+      thumb.append(photo); card.append(thumb);
       const heading = text('strong', (i+1)+'. '+displayName(entry.filename), 'name');
       heading.title = 'Stored filename: '+entry.filename;
       card.append(heading);
@@ -163,14 +167,10 @@ def storyboard_image(token, filename):
         names = [entry["filename"] for entry in board["images"]]
         if filename not in names:
             raise StoryboardError("Image not found")
-        folder, _ = service._paths(state["owner"], state["batch"])
-        photo = folder / filename
-        if (not photo.is_file() or photo.is_symlink()
-                or not photo.resolve().is_relative_to(folder.resolve())):
-            raise StoryboardError("Image not found")
+        photo = service.thumbnail_source(state["id"], state["owner"], filename)
         with Image.open(photo) as source:
             preview = ImageOps.contain(ImageOps.exif_transpose(source).convert("RGB"),
-                                       (600, 800))
+                                       (720, 720))
             output = BytesIO()
             preview.save(output, format="JPEG", quality=82)
         output.seek(0)
