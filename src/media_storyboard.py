@@ -277,7 +277,7 @@ class MediaStoryboardService:
             return fallback
         if not incoming.resolve().is_relative_to(workspace):
             return fallback
-        source_stem = re.sub(r"^\\d{3}-", "", fallback.stem)
+        source_stem = re.sub(r"^\d{3}-", "", fallback.stem)
         matches = [
             item for item in incoming.iterdir()
             if item.is_file() and not item.is_symlink()
