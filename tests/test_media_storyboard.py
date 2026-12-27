@@ -1,5 +1,6 @@
 """Storyboard service/API tests. All test assets remain under tmp_path."""
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -93,6 +94,9 @@ def test_browser_readonly_edit_and_thumbnail_safety(env):
     assert page.status_code == 200
     assert b"Media storyboard" in page.data
     assert b"dragstart" in page.data
+    assert b"className='thumb'" in page.data
+    assert b"max-height:100%" in page.data
+    assert b"aspect-ratio:3/4" not in page.data
     # The editor displays the current storyboard position, not the prepared
     # export's original 001-/002- sequence prefix.
     assert b"function displayName(filename)" in page.data
@@ -151,3 +155,38 @@ def test_reject_stale_missing_duplicate_and_disabled_all(env):
     Image.new("RGB", (100, 160)).save(source / "005-added.jpg")
     with pytest.raises(StoryboardError, match="every prepared"):
         service.get(created["id"], "arla")
+
+
+def test_thumbnail_prefers_original_natural_aspect_and_falls_back_safely(env):
+    config, service, prepared = env
+    original_dir = Path(config.workspaces["arla"]) / "incoming" / BATCH
+    original_dir.mkdir(parents=True)
+    Image.new("RGB", (640, 320), "green").save(original_dir / "photo.jpg")
+    created = service.create("arla", BATCH)
+    app = Flask(__name__)
+    app.config["lucy_config"] = config
+    app.register_blueprint(storyboard_blueprint)
+    client = app.test_client()
+    token = created["view_url"].split("/")[5]
+
+    # First prepared 001-photo.jpg maps to original photo.jpg, preserving 2:1.
+    resp = client.get(f"/media/storyboard/{token}/image/001-photo.jpg")
+    assert resp.status_code == 200
+    with Image.open(BytesIO(resp.data)) as thumbnail:
+        assert thumbnail.size == (640, 320)
+
+    # Missing original leaves the prepared portrait as a safe fallback.
+    (original_dir / "photo.jpg").unlink()
+    resp = client.get(f"/media/storyboard/{token}/image/001-photo.jpg")
+    assert resp.status_code == 200
+    with Image.open(BytesIO(resp.data)) as thumbnail:
+        assert thumbnail.size == (100, 160)
+
+    # Do not follow an original-image symlink outside the authorised workspace.
+    external = original_dir.parent.parent.parent / "foreign.jpg"
+    Image.new("RGB", (500, 100), "red").save(external)
+    (original_dir / "photo.jpg").symlink_to(external)
+    resp = client.get(f"/media/storyboard/{token}/image/001-photo.jpg")
+    assert resp.status_code == 200
+    with Image.open(BytesIO(resp.data)) as thumbnail:
+        assert thumbnail.size == (100, 160)
