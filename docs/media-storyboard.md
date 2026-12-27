@@ -98,3 +98,19 @@ accounts does not expose another account's collections.
 Future source adapters can support personal publishing collections, including
 original uploads. Future HTTP frontends or MCP tools should call the same
 account-scoped service rather than reimplement the manifest format.
+
+## Browser authentication
+
+The app-wide Lucy API-key middleware explicitly exempts **only the registered
+`media_storyboard` blueprint**. Each storyboard route independently verifies
+the high-entropy view or edit capability before serving content or saving.
+Regular API endpoints (including `/ask`) still require `X-API-Key` or Bearer
+authentication. Unknown paths are not exempt merely because they start with
+`/media/storyboard/`.
+
+This is necessary because browsers opening a link or loading image thumbnails
+do not automatically attach Lucy's API-key header. A 401 with `Provide a valid
+API key` on a valid storyboard URL indicates a Lucy process still running
+pre-fix code (restart/reload Lucy after updating the branch). A bad token
+should instead receive a 404, or a 403 for attempted edits with a view-only
+token.
