@@ -81,6 +81,11 @@ class SandboxExecuteHandler(HandlerV2):
                             "additionalProperties": False,
                         },
                     },
+                    "compact_results": {
+                        "type": "boolean",
+                        "description": "Return bounded step summaries instead of large raw tool outputs; intermediate full results remain available for $step_N substitution.",
+                        "default": False,
+                    },
                     "continue_on_error": {
                         "type": "boolean",
                         "description": "If true, continue executing remaining steps even if a step fails. Default false (stop on first error).",
@@ -117,6 +122,29 @@ class SandboxExecuteHandler(HandlerV2):
             "required": ["ok", "tool"],
             "additionalProperties": True,
         }
+
+    @staticmethod
+    def _compact(result: Any) -> Dict[str, Any]:
+        """Bound tool output without returning verbose stdout or payloads.
+
+        Keep a small set of routing / operation fields; never return arbitrary
+        response objects (which might contain secrets or huge subprocess logs).
+        """
+        if not isinstance(result, dict):
+            return {"ok": False, "error": "Unexpected child result type"}
+        summary: Dict[str, Any] = {}
+        for key in ("ok", "tool", "status", "returncode", "error_code",
+                    "duration_seconds", "count", "image_count",
+                    "images_rendered", "output", "path", "log_path"):
+            value = result.get(key)
+            if isinstance(value, bool) or isinstance(value, (int, float)):
+                summary[key] = value
+            elif isinstance(value, str):
+                summary[key] = value[:240]
+        if result.get("ok") is False:
+            error = result.get("error") or result.get("message") or "Tool failed"
+            summary["error"] = str(error)[:300]
+        return summary
 
     # ------------------------------------------------------------------
     # Variable substitution
@@ -185,6 +213,24 @@ class SandboxExecuteHandler(HandlerV2):
             }
 
         continue_on_error = bool(args.get("continue_on_error", False))
+        compact_results = args.get("compact_results") is True
+
+        # Sandbox child calls bypass the outer tool dispatcher. Enforce the
+        # same agent/context eligibility policy here, failing closed when
+        # the invoking agent is absent.
+        agent = context.get("primary_agent")
+        if agent is None:
+            return {"ok": False, "tool": self.NAME,
+                    "error": "sandbox_execute requires primary_agent for child permissions"}
+        resolver = getattr(reg, "eligible_tool_defs", None)
+        if callable(resolver):
+            definitions = resolver(agent, context.get("context_state"))
+            eligible = {d.get("name") for d in definitions if d.get("name")}
+        else:
+            eligible = set(getattr(agent, "allowed_tools", None) or [])
+        eligible.discard(self.NAME)
+        eligible.discard("discover_tools")
+        eligible.discard("activate_tools")
 
         step_results: Dict[int, Dict[str, Any]] = {}
         step_outputs: List[Dict[str, Any]] = []
@@ -208,6 +254,17 @@ class SandboxExecuteHandler(HandlerV2):
                 }
             if not isinstance(step_args, dict):
                 step_args = {}
+
+            if tool_name not in eligible:
+                failure = {"ok": False, "tool": tool_name,
+                           "error": "Tool not permitted for this agent/context"}
+                step_results[i] = failure
+                step_outputs.append({"step": i, "tool": tool_name,
+                                     "ok": False, "result": failure})
+                overall_ok = False
+                if not continue_on_error:
+                    break
+                continue
 
             # Resolve variables from earlier steps
             resolved_args = self._resolve_vars(step_args, step_results)
@@ -261,11 +318,15 @@ class SandboxExecuteHandler(HandlerV2):
             if not step_ok:
                 overall_ok = False
 
+            # Full child outputs remain internal for subsequent variable
+            # substitution, but never need to be sent in full to the LLM.
+            visible_result = (self._compact(tool_result)
+                              if compact_results else tool_result)
             step_outputs.append({
                 "step": i,
                 "tool": tool_name,
                 "ok": step_ok,
-                "result": tool_result,
+                "result": visible_result,
             })
 
             if not step_ok and not continue_on_error:
