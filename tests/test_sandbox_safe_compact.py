@@ -97,3 +97,25 @@ def test_continue_on_error_does_not_bypass_permission_gate():
     assert out["ok"] is False
     assert registry.calls == ["read"]
     assert len(out["steps"]) == 2
+
+
+def test_failed_child_status_stops_chain_even_if_ok_flag_true():
+    class FailedTool(Tool):
+        def execute(self, args, *, account_name):
+            return {"ok": True, "status": "failed", "returncode": 1,
+                    "stderr": "very verbose " * 1000}
+
+    class FailedRegistry(Registry):
+        def create(self, name, config):
+            self.calls.append(name)
+            return FailedTool(name)
+
+    registry = FailedRegistry()
+    result = run(registry, {"compact_results": True, "steps": [
+        {"tool": "read", "args": {}},
+        {"tool": "write", "args": {}},
+    ]})
+    assert result["ok"] is False
+    assert registry.calls == ["read"]
+    assert len(result["steps"]) == 1
+    assert "stderr" not in str(result)
