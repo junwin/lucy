@@ -135,12 +135,18 @@ class SandboxExecuteHandler(HandlerV2):
         summary: Dict[str, Any] = {}
         for key in ("ok", "tool", "status", "returncode", "error_code",
                     "duration_seconds", "count", "image_count",
-                    "images_rendered", "output", "path", "log_path"):
+                    "images_rendered", "output", "path", "log_path",
+                    "id", "batch", "sha256", "editor_url", "view_url"):
             value = result.get(key)
             if isinstance(value, bool) or isinstance(value, (int, float)):
                 summary[key] = value
             elif isinstance(value, str):
                 summary[key] = value[:240]
+        # Preserve the viewer reference for the common serve_video finale,
+        # without returning embedded media bytes or the whole response.
+        video = result.get("video")
+        if isinstance(video, dict) and isinstance(video.get("url"), str):
+            summary["video_url"] = video["url"][:1000]
         if result.get("ok") is False:
             error = result.get("error") or result.get("message") or "Tool failed"
             summary["error"] = str(error)[:300]
