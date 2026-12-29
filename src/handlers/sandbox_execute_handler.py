@@ -314,7 +314,12 @@ class SandboxExecuteHandler(HandlerV2):
 
             step_results[i] = tool_result
 
-            step_ok = bool(tool_result.get("ok")) if isinstance(tool_result, dict) else False
+            step_ok = (
+                isinstance(tool_result, dict)
+                and tool_result.get("ok") is True
+                and tool_result.get("status") not in ("error", "failed", "timeout")
+                and tool_result.get("returncode") in (None, 0)
+            )
             if not step_ok:
                 overall_ok = False
 
