@@ -147,8 +147,12 @@ class SandboxExecuteHandler(HandlerV2):
         video = result.get("video")
         if isinstance(video, dict) and isinstance(video.get("url"), str):
             summary["video_url"] = video["url"][:1000]
-        if result.get("ok") is False:
-            error = result.get("error") or result.get("message") or "Tool failed"
+        failed = (result.get("ok") is not True
+                  or result.get("status") in ("error", "failed", "timeout")
+                  or result.get("returncode") not in (None, 0))
+        summary["ok"] = not failed
+        if failed:
+            error = result.get("error") or result.get("message") or "Child tool failed"
             summary["error"] = str(error)[:300]
         return summary
 
